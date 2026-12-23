@@ -2,52 +2,51 @@ schema_version: 2
 manifest_role: submitted-input
 profile: standalone
 app_id: io.github.nimiplatform.heyform
-public_slug: heyform
 carriers:
-  - managed-web
-  - web
-routing_mode: spa
+  - native
 surface_tone: auto
 access_mode: guest-preview
 locales:
   en:
     display_name: HeyForm
-    summary: Local-first conversational form and survey studio with visual builder, conditional jump logic, full-screen keyboard runner, response insights, CSV/JSON export, an on-demand Nimi AI Form Architect & Response Synthesizer, and cross-app response summaries.
+    summary: Native HeyForm REST API v1 & GraphQL companion with Electron safeStorage auth custody, real workspace/form/submission inspection, CSV export, fail-closed delete/trash guards, and AI Submission Summarizer.
   zh:
-    display_name: HeyForm 对话式表单工作室
-    summary: 本地优先的对话式表单与问卷工作室，支持可视化表单设计、条件跳转规则、全屏键盘交互填写器、数据洞察图表、CSV/JSON 导出、按需 Nimi AI 表单生成与回复总结，以及跨应用回复数据共享。
+    display_name: HeyForm 表单服务伴侣
+    summary: 原生桌面版 HeyForm REST API v1 与 GraphQL 伴侣，采用 Electron safeStorage 保护鉴权凭据，支持实时工作区/表单/回复检视、CSV 导出、默认锁定的防误删安全守卫及按需 AI 问卷分析与设计助手。
 app_access:
   - runtime.consume
-  - integration.provide
 ai_slots:
   - slot_id: form_architect
     capability_contract: text.generate
-    label: AI Form Architect & Response Synthesizer
-    description: Generates complete multi-question conversational forms from a goal prompt and synthesizes themes, sentiment drivers, and prioritized action items from collected form responses.
+    label: AI Submission Summarizer & Survey Designer
+    description: Summarizes themes and sentiment drivers from real HeyForm submissions and drafts survey question blueprints on demand without modifying or deleting live server forms.
     required: true
-remote_access:
-  mode: direct
 storage_policy:
-  kind: nimi-mediated-default
-build:
-  output_dir: dist/renderer
-  build_command: pnpm run build
-  test_command: pnpm run test:app
-  targets:
-    desktop-universal:
-      payload_path: dist/renderer
-      runtime_entry: payload/index.html
-      build_command: pnpm run build
-    web:
-      payload_path: dist-web
-      runtime_entry: payload/index.html
-      build_command: pnpm run build:web
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Electron userData within the Nimi host profile (heyform-companion/connection.json)
+      purpose: Stores your configured HeyForm server URL, auth mode, label, and Electron safeStorage-encrypted API key or session cookie (atomic 0600 writes, never plaintext; falls back to session-only memory when OS encryption is unavailable)
+      expected_size_band: Under 64 KiB
+    - path_pattern: Electron userData within the Nimi host profile (heyform-companion/proxy-allowlist.json)
+      purpose: Machine-local allowlist restricting the main-process HeyForm API proxy strictly to your configured server origin
+      expected_size_band: Under 64 KiB
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:4459
-  web:
-    command: pnpm run dev:web
-    local_port: 4459
+    host_source_directory: src-electron
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build:electron:production
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/heyform-nimi-shell-win32-x64
+      runtime_entry: payload/heyform-nimi-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/heyform-nimi-shell-darwin-arm64
+      runtime_entry: payload/heyform-nimi-shell.app/Contents/MacOS/heyform-nimi-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -64,9 +63,9 @@ safety_profile:
         export_visible_marking: absent
         machine_readable_marking: absent
   data_practices:
-    publisher_direct_external_network: false
+    publisher_direct_external_network: true
     telemetry: []
-    third_party_account: none
+    third_party_account: required
     user_content_sharing: none
     commercial_features: []
     sensitive_data_categories: []

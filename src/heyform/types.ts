@@ -1,246 +1,112 @@
-export type FieldType =
-  | 'short_text'
-  | 'long_text'
-  | 'multiple_choice'
-  | 'checkboxes'
-  | 'rating'
-  | 'opinion_scale'
-  | 'yes_no'
-  | 'email'
-  | 'date'
-  | 'number'
-  | 'statement';
+export type HeyFormAuthMode = 'api-key' | 'cookie';
 
-export type FormStatus = 'active' | 'draft';
-
-export type RuleOperator =
-  | 'equals'
-  | 'not_equals'
-  | 'contains'
-  | 'gte'
-  | 'lte'
-  | 'is_answered';
-
-export interface FieldChoice {
-  readonly id: string;
+export interface HeyFormConnectionInfo {
+  readonly serverUrl: string;
+  readonly serverOrigin: string;
+  readonly proxyBaseUrl: string;
+  readonly authMode: HeyFormAuthMode;
   readonly label: string;
-}
-
-/**
- * Evaluates against THIS field's answer when advancing in the runner.
- * If matched, jumps directly to `targetFieldId` (or `'thank_you'` to finish the form).
- */
-export interface JumpRule {
-  readonly operator: RuleOperator;
-  readonly value: string;
-  readonly targetFieldId: string; // field id or 'thank_you'
-}
-
-/**
- * Evaluates against an EARLIER field's answer.
- * If set, this field is shown only when the condition matches.
- */
-export interface DisplayRule {
-  readonly sourceFieldId: string;
-  readonly operator: RuleOperator;
-  readonly value: string;
-}
-
-export interface FormField {
-  readonly id: string;
-  readonly type: FieldType;
-  readonly title: string;
-  readonly description?: string;
-  readonly required: boolean;
-  readonly placeholder?: string;
-  readonly buttonText?: string; // statement CTA text
-  readonly choices?: readonly FieldChoice[];
-  readonly ratingMax?: number; // default 5 for 'rating'
-  readonly scaleMin?: number; // default 1 for 'opinion_scale'
-  readonly scaleMax?: number; // default 10 for 'opinion_scale'
-  readonly scaleLeftLabel?: string;
-  readonly scaleRightLabel?: string;
-  readonly numberMin?: number;
-  readonly numberMax?: number;
-  readonly jumpRule?: JumpRule | null;
-  readonly displayRule?: DisplayRule | null;
-}
-
-export type AnswerValue = string | number | boolean | readonly string[] | null;
-
-export interface FormResponse {
-  readonly id: string;
-  readonly formId: string;
-  readonly submittedAt: string; // ISO timestamp
-  readonly completed: boolean;
-  readonly durationSeconds: number;
-  readonly answers: Readonly<Record<string, AnswerValue>>;
-}
-
-export interface FormSchema {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly status: FormStatus;
-  readonly themeAccent: string;
-  readonly thankYouTitle: string;
-  readonly thankYouMessage: string;
-  readonly createdAt: string;
+  readonly hasCredential: true;
   readonly updatedAt: string;
-  readonly fields: readonly FormField[];
+  readonly sessionOnly: boolean;
 }
 
-export type ThemePreference = 'system' | 'light' | 'dark';
+export interface HeyFormReconnectHint {
+  readonly serverUrl: string;
+  readonly authMode: HeyFormAuthMode;
+  readonly label: string;
+  readonly reason:
+    | 'legacy-plaintext-purged'
+    | 'encryption-unavailable'
+    | 'session-only-reconnect';
+}
+
+export interface HeyFormSafetyState {
+  readonly destructiveUnlocked: boolean;
+}
+
+export interface HeyFormConnectionTestResult {
+  readonly ok: boolean;
+  readonly statusCode: number;
+  readonly serverUrl?: string;
+  readonly serverOrigin?: string;
+  readonly authMode?: HeyFormAuthMode;
+  readonly accountName?: string | null;
+  readonly accountEmail?: string | null;
+  readonly workspaceCount?: number;
+  readonly error?: string;
+}
+
+export interface HeyFormHostBridge {
+  readonly getConnection: () => Promise<HeyFormConnectionInfo | null>;
+  readonly getReconnectHint: () => Promise<HeyFormReconnectHint | null>;
+  readonly getSafetyState: () => Promise<HeyFormSafetyState>;
+  readonly setDestructiveUnlocked: (unlocked: boolean) => Promise<HeyFormSafetyState>;
+  readonly testConnection: (input: {
+    readonly serverUrl: string;
+    readonly authMode: HeyFormAuthMode;
+    readonly credential: string;
+  }) => Promise<HeyFormConnectionTestResult>;
+  readonly saveConnection: (input: {
+    readonly serverUrl: string;
+    readonly authMode: HeyFormAuthMode;
+    readonly credential: string;
+    readonly label?: string;
+  }) => Promise<HeyFormConnectionInfo>;
+  readonly openPublicForm: (url: string) => Promise<{ readonly ok: boolean }>;
+  readonly disconnect: () => Promise<{ readonly ok: boolean }>;
+}
+
+export interface HeyFormProject {
+  readonly id: string;
+  readonly name: string;
+  readonly teamId: string;
+  readonly formCount?: number;
+}
 
 export interface HeyFormWorkspace {
-  readonly version: 1;
-  readonly themePreference: ThemePreference;
-  readonly forms: readonly FormSchema[];
-  readonly responses: readonly FormResponse[];
-}
-
-export interface FieldTypeMeta {
-  readonly type: FieldType;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly category: 'Text' | 'Choice' | 'Rating' | 'Contact & Data' | 'Layout';
-  readonly badgeBg: string;
-  readonly badgeText: string;
-  readonly supportsRequired: boolean;
-  readonly supportsChoices: boolean;
-}
-
-export const FIELD_TYPE_CATALOG: readonly FieldTypeMeta[] = Object.freeze([
-  {
-    type: 'short_text',
-    label: 'Short Text',
-    shortLabel: 'Short text',
-    category: 'Text',
-    badgeBg: '#dcfce7',
-    badgeText: '#15803d',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'long_text',
-    label: 'Long Text',
-    shortLabel: 'Long text',
-    category: 'Text',
-    badgeBg: '#dcfce7',
-    badgeText: '#15803d',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'multiple_choice',
-    label: 'Multiple Choice',
-    shortLabel: 'Choice',
-    category: 'Choice',
-    badgeBg: '#fee2e2',
-    badgeText: '#b91c1c',
-    supportsRequired: true,
-    supportsChoices: true,
-  },
-  {
-    type: 'checkboxes',
-    label: 'Checkboxes',
-    shortLabel: 'Checkboxes',
-    category: 'Choice',
-    badgeBg: '#ffe4e6',
-    badgeText: '#be123c',
-    supportsRequired: true,
-    supportsChoices: true,
-  },
-  {
-    type: 'rating',
-    label: 'Rating Stars',
-    shortLabel: 'Rating',
-    category: 'Rating',
-    badgeBg: '#fef3c7',
-    badgeText: '#b45309',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'opinion_scale',
-    label: 'Opinion Scale 1–10',
-    shortLabel: 'Scale 1–10',
-    category: 'Rating',
-    badgeBg: '#ffedd5',
-    badgeText: '#c2410c',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'yes_no',
-    label: 'Yes / No',
-    shortLabel: 'Yes / No',
-    category: 'Choice',
-    badgeBg: '#ede9fe',
-    badgeText: '#6d28d9',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'email',
-    label: 'Email',
-    shortLabel: 'Email',
-    category: 'Contact & Data',
-    badgeBg: '#e0f2fe',
-    badgeText: '#0369a1',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'date',
-    label: 'Date',
-    shortLabel: 'Date',
-    category: 'Contact & Data',
-    badgeBg: '#e0f2fe',
-    badgeText: '#0369a1',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'number',
-    label: 'Number',
-    shortLabel: 'Number',
-    category: 'Contact & Data',
-    badgeBg: '#cffafe',
-    badgeText: '#0e7490',
-    supportsRequired: true,
-    supportsChoices: false,
-  },
-  {
-    type: 'statement',
-    label: 'Statement',
-    shortLabel: 'Statement',
-    category: 'Layout',
-    badgeBg: '#e2e8f0',
-    badgeText: '#334155',
-    supportsRequired: false,
-    supportsChoices: false,
-  },
-]);
-
-export const FIELD_TYPE_MAP: Readonly<Record<FieldType, FieldTypeMeta>> = Object.fromEntries(
-  FIELD_TYPE_CATALOG.map((meta) => [meta.type, meta]),
-) as Record<FieldType, FieldTypeMeta>;
-
-export interface ThemeAccentPreset {
+  readonly id: string;
   readonly name: string;
-  readonly hex: string;
+  readonly projects: readonly HeyFormProject[];
 }
 
-export const THEME_ACCENT_PRESETS: readonly ThemeAccentPreset[] = Object.freeze([
-  { name: 'HeyForm Blue', hex: '#106BF3' },
-  { name: 'Indigo Pulse', hex: '#4F46E5' },
-  { name: 'Teal Studio', hex: '#0D9488' },
-  { name: 'Coral Spark', hex: '#EA580C' },
-  { name: 'Rose Berry', hex: '#E11D48' },
-  { name: 'Royal Violet', hex: '#7C3AED' },
-  { name: 'Emerald Leaf', hex: '#16A34A' },
-  { name: 'Slate Ink', hex: '#1E293B' },
-]);
+export interface HeyFormField {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: string;
+}
 
-export const THANK_YOU_TARGET_ID = 'thank_you';
+export interface HeyFormSummary {
+  readonly id: string;
+  readonly projectId: string;
+  readonly name: string;
+  readonly status: string | number;
+  readonly submissionCount: number;
+  readonly active?: boolean;
+  readonly updatedAt?: string | number;
+  readonly fields?: readonly HeyFormField[];
+}
+
+export interface HeyFormSubmissionAnswer {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly value: string;
+}
+
+export interface HeyFormSubmission {
+  readonly id: string;
+  readonly formId: string;
+  readonly category?: string;
+  readonly endAt?: string | number;
+  readonly createdAt?: string | number;
+  readonly answers: readonly HeyFormSubmissionAnswer[];
+}
+
+export interface HeyFormLiveSnapshot {
+  readonly accountName: string | null;
+  readonly workspaces: readonly HeyFormWorkspace[];
+  readonly activeProjectId: string | null;
+  readonly forms: readonly HeyFormSummary[];
+  readonly syncedAtIso: string;
+}
