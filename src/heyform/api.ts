@@ -56,12 +56,17 @@ async function requestJson<T>(
     }
   }
   if (!res.ok) {
+    const parsedObj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    const gqlErrors = Array.isArray(parsedObj?.errors) ? parsedObj.errors : [];
+    const firstGqlMsg =
+      gqlErrors.length > 0 && gqlErrors[0] && typeof gqlErrors[0] === 'object' && typeof (gqlErrors[0] as Record<string, unknown>).message === 'string'
+        ? ((gqlErrors[0] as Record<string, unknown>).message as string)
+        : null;
     const errMsg =
-      parsed && typeof parsed === 'object' && 'error' in parsed && typeof (parsed as Record<string, unknown>).error === 'string'
-        ? ((parsed as Record<string, unknown>).error as string)
-        : parsed && typeof parsed === 'object' && 'message' in parsed && typeof (parsed as Record<string, unknown>).message === 'string'
-          ? ((parsed as Record<string, unknown>).message as string)
-          : `HeyForm API returned HTTP ${res.status}`;
+      (typeof parsedObj?.error === 'string' && parsedObj.error) ||
+      (typeof parsedObj?.message === 'string' && parsedObj.message) ||
+      firstGqlMsg ||
+      `HeyForm API returned HTTP ${res.status}`;
     throw new HeyFormApiError(errMsg, res.status);
   }
   return parsed as T;
@@ -269,7 +274,7 @@ export async function fetchHeyFormSnapshot(
     const formsData = await requestGraphql<{ forms?: Record<string, unknown>[] }>(
       proxyBaseUrl,
       `query ListForms($input: FormsInput!) {
-        forms(input: $input) { id name status submissionCount updatedAt settings { active } fields { id title kind } }
+        forms(input: $input) { id name status submissionCount updatedAt settings { active } drafts { id title kind } }
       }`,
       { input: { projectId: activeProjectId, status: 1 } },
       {},
@@ -289,7 +294,7 @@ export async function fetchHeyFormSnapshot(
         typeof f.updatedAt === 'number' || typeof f.updatedAt === 'string'
           ? f.updatedAt
           : undefined,
-      fields: normalizeFields(f.fields),
+      fields: normalizeFields(f.drafts ?? f.fields),
     }));
   }
 
@@ -329,10 +334,10 @@ export async function fetchHeyFormSubmissions(
     `query ListSubmissions($input: SubmissionsInput!) {
       submissions(input: $input) {
         total
-        submissions { id category endAt createdAt answers { id title kind value } }
+        submissions { id category endAt answers }
       }
     }`,
-    { input: { formId, page: 1, limit: 50 } },
+    { input: { formId, page: 1, limit: 30 } },
     {},
     fetchImpl,
   );

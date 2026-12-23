@@ -78,6 +78,20 @@ export async function startHeyFormTestServer(): Promise<HeyFormTestServerHandle>
         return;
       }
       if (q.includes('forms(')) {
+        if (/\bfields\s*\{/.test(q) || !/\bdrafts\s*\{/.test(q)) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              errors: [
+                {
+                  code: 'GRAPHQL_VALIDATION_FAILED',
+                  message: 'FormType requires drafts { id title kind } (no fields field).',
+                },
+              ],
+            }),
+          );
+          return;
+        }
         res.end(
           JSON.stringify({
             data: {
@@ -88,7 +102,7 @@ export async function startHeyFormTestServer(): Promise<HeyFormTestServerHandle>
                   status: 1,
                   submissionCount: sampleSubmissions.length,
                   settings: { active: true },
-                  fields: [{ id: 'f1', title: ['How likely are you to recommend us?'], kind: 'opinion_scale' }],
+                  drafts: [{ id: 'f1', title: ['How likely are you to recommend us?'], kind: 'opinion_scale' }],
                 },
               ],
             },
@@ -97,6 +111,26 @@ export async function startHeyFormTestServer(): Promise<HeyFormTestServerHandle>
         return;
       }
       if (q.includes('submissions(')) {
+        const lim = (body.variables?.input as { limit?: number } | undefined)?.limit;
+        if (typeof lim === 'number' && lim > 30) {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ errors: [{ message: 'limit must not be greater than 30' }] }));
+          return;
+        }
+        if (/\bcreatedAt\b/.test(q) || /\banswers\s*\{/.test(q)) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              errors: [
+                {
+                  code: 'GRAPHQL_VALIDATION_FAILED',
+                  message: 'Invalid SubmissionType selection (createdAt or answers subfields).',
+                },
+              ],
+            }),
+          );
+          return;
+        }
         res.end(
           JSON.stringify({
             data: { submissions: { total: sampleSubmissions.length, submissions: sampleSubmissions } },
