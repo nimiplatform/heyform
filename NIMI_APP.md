@@ -20,4 +20,4 @@ Connect Nimi Desktop directly to your self-hosted HeyForm server (AGPL-3.0; zero
 - All HeyForm requests are proxied through the Electron main process strictly to your configured server origin with SSRF protection.
 - Signing out or revoking your Nimi session immediately relocks destructive actions, clears stored credentials, and resets the account-scoped renderer.
 - This companion does not embed MongoDB, Redis, or the NestJS HeyForm server locally.
-- Report issues at <https://github.com/nimiplatform/heyform/issues>.
+- Report issues at [Nimi Issues](https://github.com/nimiplatform/nimi/issues).
